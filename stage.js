@@ -37,6 +37,7 @@ const Stage = (() => {
     let spread = pref.get('spread', false), size = pref.get('lsize', 28), cols = pref.get('cols', 1);
     open('play', `
       <header class="bar"><a class="sbtn" href="${back}">✕ 나가기</a><b class="title"></b><button class="sbtn" data-a="full">전체화면</button></header>
+      <div class="form-strip" hidden></div>
       <main></main>
       <footer class="bar">
         <div class="songs">${items.map((it, i) => `<button class="sbtn" data-song="${i}">${i + 1}. ${esc(it.song.title)}</button>`).join('')}</div>
@@ -56,12 +57,15 @@ const Stage = (() => {
 
     async function render() {
       const it = items[at], s = it.song, ticket = ++drawing;
-      $('.title', el).textContent = `${at + 1}/${items.length}  ${s.title} · ${it.key}${it.form ? '  |  ' + it.form : ''}${it.memo ? '  |  ' + it.memo : ''}`;
+      $('.title', el).textContent = `${at + 1}/${items.length}  ${s.title} · ${it.key}${it.memo ? '  |  ' + it.memo : ''}`;
       $$('[data-song]', el).forEach((b) => b.classList.toggle('on', +b.dataset.song === at));
       $$('[data-tool]', el).forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
       $$('[data-color]', el).forEach((b) => b.classList.toggle('on', b.dataset.color === color));
       el.classList.toggle('lyric-view', mode === 'lyrics');
       el.classList.toggle('inking', !!tool && mode === 'sheet');
+      const form = it.form || s.form, strip = $('.form-strip', el);
+      strip.textContent = form ? '진행  ' + form : '';
+      strip.hidden = !form;
       main.innerHTML = '';
       main.className = '';
       if (mode === 'lyrics' || !s.pages.length) {
@@ -266,9 +270,11 @@ const Stage = (() => {
       <header class="bar"><a class="sbtn" href="${back}">✕ 나가기</a><div class="songs">${items.map((it, i) => `<button class="sbtn" data-song="${i}">${i + 1}. ${esc(it.song.title)}</button>`).join('')}</div></header>
       <div class="split"><div class="sheets"></div><aside></aside></div>`);
     const render = () => {
-      const { song: s, key, memo, form } = items[at];
+      const { song: s, key, memo } = items[at];
+      const form = items[at].form || s.form;
       $$('[data-song]', el).forEach((b) => b.classList.toggle('on', +b.dataset.song === at));
       const box = $('.sheets', el); box.innerHTML = ''; box.scrollTop = 0;
+      if (form) box.appendChild(Object.assign(document.createElement('div'), { className: 'form-strip', textContent: '진행  ' + form }));
       if (s.pages.length) showPages(box, s.pages);
       else { const pre = document.createElement('pre'); pre.textContent = transpose(s.chords, s.key, key) || s.lyrics || '악보와 가사가 없습니다.'; box.appendChild(pre); }
       const vid = youtubeId(s.youtube);
