@@ -350,10 +350,12 @@ function writingTools(root) {
   $$('.keys[data-for]', root).forEach((k) => { k.onmousedown = (e) => e.preventDefault(); });
   $$('.field', root).forEach((field) => field.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.search) {
+    if (b.dataset.search || b.dataset.youtube) {
       const title = $('#title', root).value.trim();
       if (!title) { toast('곡 제목을 먼저 입력해 주세요.'); return $('#title', root).focus(); }
-      return void window.open('https://www.google.com/search?q=' + encodeURIComponent(`${title} ${b.dataset.search}`), '_blank', 'noopener');
+      const url = b.dataset.youtube ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(title)
+        : 'https://www.google.com/search?q=' + encodeURIComponent(`${title} ${b.dataset.search}`);
+      return void window.open(url, '_blank', 'noopener');
     }
     if (b.dataset.q !== undefined) {
       $$('[data-q]', field).forEach((x) => x.classList.toggle('on', x === b));
@@ -432,7 +434,9 @@ function viewSongEdit(id) {
         <div class="keys" id="form-keys">${SECTIONS.map((x) => `<button type="button" class="chip" data-part="${x}">${x}</button>`).join('')}<button type="button" class="chip" data-part="">⌫ 마지막 빼기</button></div>
         <input id="form" value="${esc(s.form)}" placeholder="전주 - 1절 - 후렴 - 2절 - 후렴 - 후주" maxlength="200" aria-label="곡 진행"></div>
       <div class="field"><b>키워드</b> <small>누르면 넣고, 다시 누르면 뺍니다</small><div id="tagbox"></div></div>
-      <label>유튜브 주소 <small>연습 모드에서 함께 봅니다</small><input id="youtube" type="url" value="${esc(s.youtube)}" maxlength="200"></label>
+      <div class="field"><b>유튜브 주소</b> <small>연습 모드에서 함께 봅니다 · 검색한 영상의 주소를 복사해 붙여넣어 주세요</small>
+        <div class="keys"><button type="button" class="btn small" data-youtube="1">▶ 유튜브에서 검색</button></div>
+        <input id="youtube" type="url" value="${esc(s.youtube)}" maxlength="200" aria-label="유튜브 주소"></div>
       <div class="field"><b>가사</b> <small>단락 버튼을 누른 뒤 가사를 적고, 빈 줄로 단락을 나눕니다</small>
         <div class="keys"><button type="button" class="btn small" data-search="가사">🔍 구글에서 가사 검색</button></div>
         <div class="keys" data-for="lyrics">${sectionButtons()}</div>
