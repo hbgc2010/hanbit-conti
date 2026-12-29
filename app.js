@@ -95,6 +95,13 @@ async function showPages(el, pages) {
   }
 }
 
+/* 콘티에서 '코드보'를 고르면 코드보 그림 → 코드보 글 순서로 악보를 대체합니다. 둘 다 없으면 악보 그대로 */
+function pagesOf(s, view) {
+  const chart = s.chordPages || [];
+  if (view === 'chords') return chart.length ? chart : s.chords ? [] : s.pages;
+  return s.pages.length ? s.pages : chart;
+}
+
 /* ---------- 홈 ---------- */
 function contiCard(c) {
   return `<a class="card conti-card" href="#/conti/${c.id}">
@@ -149,7 +156,7 @@ function viewConti(id) {
     <ol class="setlist">${c.items.map((it, i) => { const s = song(it.songId); return `
       <li class="card"><span class="no">${i + 1}</span><div class="grow">
         <a href="#/song/${it.songId}"><strong>${esc(s?.title || '(삭제된 곡)')}</strong></a>
-        <div class="meta"><b class="key">${esc(it.key)}</b>${s?.tempo ? ` ♩=${esc(s.tempo)}` : ''} ${esc(s?.meter || '')}</div>
+        <div class="meta"><b class="key">${esc(it.key)}</b>${it.view === 'chords' ? ' <span class="tag">코드보</span>' : ''}${s?.tempo ? ` ♩=${esc(s.tempo)}` : ''} ${esc(s?.meter || '')}</div>
         ${it.form || s?.form ? `<div class="meta">진행 ${esc(it.form || s.form)}</div>` : ''}${it.memo ? `<div class="memo">${esc(it.memo)}</div>` : ''}
       </div></li>`; }).join('')}</ol>
     ${c.team?.length ? `<h2>섬기는 사람</h2><div class="chips">${c.team.map((m) => `<span class="chip">${esc(m.name)} <small>${esc(m.part)}</small></span>`).join('')}</div>` : ''}
@@ -161,7 +168,7 @@ function viewConti(id) {
     catch { prompt('아래 글을 복사해 주세요.', text); }
   };
   $('#save-offline').onclick = (e) => busy(e.target, async () => {
-    const pages = c.items.flatMap((it) => song(it.songId)?.pages || []);
+    const pages = c.items.flatMap((it) => (song(it.songId) ? pagesOf(song(it.songId), it.view) : []));
     if (!pages.length) return toast('저장할 악보 그림이 없습니다.');
     for (let i = 0; i < pages.length; i++) { toast(`저장 중 ${i + 1}/${pages.length}`); await Store.fileURL(pages[i]); }
     toast('저장했습니다. 인터넷이 끊겨도 악보가 열립니다.');
@@ -193,7 +200,7 @@ function viewContiEdit(id) {
     $('#items').innerHTML = c.items.map((it, i) => `
       <li class="card" data-i="${i}"><span class="no">${i + 1}</span><div class="grow">
         <strong>${esc(song(it.songId)?.title || '(삭제된 곡)')}</strong>
-        <div class="form cols"><label>키<select data-f="key">${opts(KEYS, it.key)}</select></label><label>진행<input data-f="form" value="${esc(it.form)}" placeholder="${esc(song(it.songId)?.form || '비우면 곡에 적은 진행')}" maxlength="200"></label></div>
+        <div class="form cols three"><label>보기<select data-f="view"><option value="">악보</option><option value="chords"${it.view === 'chords' ? ' selected' : ''}>코드보로 대체</option></select></label><label>키<select data-f="key">${opts(KEYS, it.key)}</select></label><label>진행<input data-f="form" value="${esc(it.form)}" placeholder="${esc(song(it.songId)?.form || '비우면 곡에 적은 진행')}" maxlength="200"></label></div>
         <div class="form"><input data-f="memo" value="${esc(it.memo)}" placeholder="곡 메모 (예: 2절은 건반만)" maxlength="300"></div>
       </div><div class="tools"><button data-a="up" aria-label="위로">▲</button><button data-a="down" aria-label="아래로">▼</button><button data-a="del" aria-label="빼기">✕</button></div></li>`).join('') || '<p class="empty">아래에서 곡을 찾아 추가해 주세요.</p>';
   };
@@ -288,11 +295,14 @@ function viewSong(id) {
       if (!s.pages.length) body.innerHTML = '<p class="empty">올린 악보가 없습니다.</p>';
       else showPages(body, s.pages);
     } else if (t === 'lyrics') body.innerHTML = s.lyrics ? `<pre class="lyrics">${esc(s.lyrics)}</pre>` : '<p class="empty">가사가 없습니다.</p>';
-    else if (!s.chords) body.innerHTML = '<p class="empty">코드보가 없습니다.</p>';
-    else {
+    else if (!s.chords) {
+      if ((s.chordPages || []).length) showPages(body, s.chordPages);
+      else body.innerHTML = '<p class="empty">코드보가 없습니다.</p>';
+    } else {
       body.innerHTML = `<label class="inline">키 바꾸기 <select id="tk">${opts(KEYS.filter((k) => /m$/.test(k) === /m$/.test(s.key)), s.key)}</select></label><pre class="chords" id="ch"></pre>`;
       const draw = () => { $('#ch').textContent = transpose(s.chords, s.key, $('#tk').value); };
       $('#tk').onchange = draw; draw();
+      showPages(body, s.chordPages || []);
     }
   };
   $('.tabs').onclick = (e) => { if (e.target.dataset.t) show(e.target.dataset.t); };
@@ -300,7 +310,7 @@ function viewSong(id) {
 }
 
 const TAG_IDEAS = ['경배', '찬양', '감사', '은혜', '구원', '십자가', '보혈', '회개', '결단', '헌신', '기도', '간구', '성령', '임재', '사랑', '소망', '믿음', '위로', '치유', '회복', '평안', '기쁨', '승리', '선포', '부흥', '선교', '말씀', '교제', '축복', '파송', '봉헌', '성찬', '성탄', '고난', '부활', '추수감사', '새해', '어린이', '청년', '빠른곡', '잔잔한'];
-const SECTIONS = ['1절', '2절', '3절', '4절', '후렴', '프리코러스', '브릿지', '전주', '간주', '후주'];
+const SECTIONS = ['전주', '1절', '2절', '3절', '4절', '5절', '6절', '7절', '프리코러스', '후렴', '브릿지', '간주', '후주'];
 const QUALITIES = [['', '기본'], ['m', 'm'], ['7', '7'], ['m7', 'm7'], ['M7', 'M7'], ['sus4', 'sus4'], ['sus2', 'sus2'], ['add9', 'add9'], ['6', '6'], ['dim', 'dim'], ['aug', 'aug'], ['m7b5', 'm7b5']];
 const ROOTS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
 const sectionButtons = () => SECTIONS.map((x) => `<button type="button" class="chip" data-ins="[${x}]" data-line="1">[${x}]</button>`).join('');
@@ -361,6 +371,38 @@ function writingTools(root) {
   }));
 }
 
+/* 사진·PDF 고르기와 미리보기. 돌려주는 함수를 부르면 새 그림을 올리고 파일 ID 목록을 줍니다 */
+function pageEditor(input, box, ids, picked) {
+  const pages = ids.map((f) => ({ id: f }));   // 새로 고른 것은 {blob}
+  const draw = () => {
+    box.innerHTML = '';
+    pages.forEach((p, i) => {
+      const fig = document.createElement('figure');
+      fig.innerHTML = `<img alt="${i + 1}쪽"><figcaption><button type="button" data-a="left" data-i="${i}" aria-label="앞으로">◀</button>${i + 1}쪽<button type="button" data-a="del" data-i="${i}" aria-label="빼기">✕</button></figcaption>`;
+      box.appendChild(fig);
+      if (p.blob) p.url = p.url || URL.createObjectURL(p.blob);
+      (p.url ? Promise.resolve(p.url) : Store.fileURL(p.id)).then((u) => { $('img', fig).src = u; }).catch((e) => toast(e.message));
+    });
+  };
+  box.onclick = (e) => {
+    const a = e.target.dataset.a; if (!a) return;
+    const i = +e.target.dataset.i;
+    if (a === 'del') pages.splice(i, 1); else if (i) [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
+    draw();
+  };
+  input.onchange = () => busy($('#save'), async () => {
+    const files = [...input.files]; input.value = '';
+    for (const f of files) { toast(`${f.name} 읽는 중…`); for (const blob of await fileToPages(f)) pages.push({ blob }); draw(); }
+    if (picked && files[0]) picked(files[0]);
+    toast('그림을 넣었습니다. 저장을 눌러 주세요.');
+  });
+  draw();
+  return async () => {
+    for (let i = 0; i < pages.length; i++) if (!pages[i].id) { toast(`그림 올리는 중 ${i + 1}/${pages.length}`); pages[i].id = await Store.putFile(pages[i].blob); }
+    return pages.map((p) => p.id);
+  };
+}
+
 /* 곡 편집 화면의 연결곡. 돌려주는 함수는 고른 곡 ID 목록 */
 function linkPicker(s) {
   let ids = linkedSongs(s).map((o) => o.id);
@@ -376,13 +418,10 @@ function linkPicker(s) {
   return () => ids;
 }
 
-const FORM_PARTS = ['전주', '1절', '2절', '3절', '프리코러스', '후렴', '브릿지', '간주', '후주'];
-
 function viewSongEdit(id) {
   if (!Store.isLeader) return notFound();
   if (id && !song(id)) return notFound();
   const s = id ? structuredClone(song(id)) : { id: uid(), title: '', artist: '', key: 'G', tempo: '', meter: '4/4', tags: '', youtube: '', lyrics: '', chords: '', pages: [] };
-  const pages = s.pages.map((f) => ({ id: f }));   // 새로 고른 것은 {blob}
   APP().innerHTML = `
     <h1>${id ? '곡 편집' : '새 곡'}</h1>
     <div class="form"><label>악보 <small>사진 또는 PDF · 여러 장 가능</small><input id="files" type="file" accept="image/*,application/pdf" multiple></label></div>
@@ -390,7 +429,7 @@ function viewSongEdit(id) {
     <div class="form cols"><label>곡 제목<input id="title" value="${esc(s.title)}" maxlength="80"></label><label>원곡·편곡<input id="artist" value="${esc(s.artist)}" maxlength="80"></label></div>
     <div class="form cols three"><label>키<select id="key">${opts(KEYS, s.key)}</select></label><label>템포(BPM)<input id="tempo" type="number" min="30" max="300" value="${esc(s.tempo)}"></label><label>박자<select id="meter">${opts(['4/4', '3/4', '6/8', '2/4', '12/8'], s.meter)}</select></label></div>
     <div class="form"><div class="field"><b>곡 진행</b> <small>악보 위에 보입니다 · 버튼을 누르거나 직접 적어 주세요</small>
-        <div class="keys" id="form-keys">${FORM_PARTS.map((x) => `<button type="button" class="chip" data-part="${x}">${x}</button>`).join('')}<button type="button" class="chip" data-part="">⌫ 마지막 빼기</button></div>
+        <div class="keys" id="form-keys">${SECTIONS.map((x) => `<button type="button" class="chip" data-part="${x}">${x}</button>`).join('')}<button type="button" class="chip" data-part="">⌫ 마지막 빼기</button></div>
         <input id="form" value="${esc(s.form)}" placeholder="전주 - 1절 - 후렴 - 2절 - 후렴 - 후주" maxlength="200" aria-label="곡 진행"></div>
       <div class="field"><b>키워드</b> <small>누르면 넣고, 다시 누르면 뺍니다</small><div id="tagbox"></div></div>
       <label>유튜브 주소 <small>연습 모드에서 함께 봅니다</small><input id="youtube" type="url" value="${esc(s.youtube)}" maxlength="200"></label>
@@ -400,6 +439,9 @@ function viewSongEdit(id) {
         <textarea id="lyrics" rows="10" maxlength="8000" aria-label="가사">${esc(s.lyrics)}</textarea></div>
       <div class="field"><b>코드보</b> <small>선택 사항 · 코드 버튼을 누르면 커서 자리에 들어갑니다</small>
         <div class="keys"><button type="button" class="btn small" data-search="코드보">🔍 구글에서 코드보 검색</button></div>
+        <label class="upload">코드보 그림 올리기 <small>사진 또는 PDF · 여러 장 가능</small><input id="chord-files" type="file" accept="image/*,application/pdf" multiple></label>
+        <div class="thumbs" id="chord-thumbs"></div>
+        <p class="meta">그림 코드보는 키를 바꿔도 코드가 바뀌지 않습니다. 콘티에서 부를 키의 코드보를 올려 주세요.</p>
         <div class="keys" data-for="chords">${sectionButtons()}</div>
         <div class="keys" id="qualities" role="group" aria-label="코드 종류">${QUALITIES.map(([q, name], i) => `<button type="button" class="chip${i ? '' : ' on'}" data-q="${q}">${name}</button>`).join('')}</div>
         <div class="keys chordpad" data-for="chords" id="chordpad"></div>
@@ -410,29 +452,8 @@ function viewSongEdit(id) {
     <select id="link-pick" aria-label="연결할 곡"></select>
     <div class="row"><button class="btn primary" id="save">저장</button><a class="btn" href="#/${id ? 'song/' + id : 'songs'}">취소</a>${id ? '<button class="btn danger" id="del">곡 삭제</button>' : ''}</div>`;
 
-  const drawThumbs = async () => {
-    const box = $('#thumbs'); box.innerHTML = '';
-    pages.forEach((p, i) => {
-      const fig = document.createElement('figure');
-      fig.innerHTML = `<img alt="${i + 1}쪽"><figcaption><button data-a="left" data-i="${i}" aria-label="앞으로">◀</button>${i + 1}쪽<button data-a="del" data-i="${i}" aria-label="빼기">✕</button></figcaption>`;
-      box.appendChild(fig);
-      if (p.blob) p.url = p.url || URL.createObjectURL(p.blob);
-      (p.url ? Promise.resolve(p.url) : Store.fileURL(p.id)).then((u) => { $('img', fig).src = u; }).catch((e) => toast(e.message));
-    });
-  };
-  $('#thumbs').onclick = (e) => {
-    const a = e.target.dataset.a; if (!a) return;
-    const i = +e.target.dataset.i;
-    if (a === 'del') pages.splice(i, 1); else if (i) [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
-    drawThumbs();
-  };
-  $('#files').onchange = (e) => busy($('#save'), async () => {
-    const files = [...e.target.files]; e.target.value = '';
-    for (const f of files) { toast(`${f.name} 읽는 중…`); for (const blob of await fileToPages(f)) pages.push({ blob }); drawThumbs(); }
-    if (!$('#title').value && files[0]) $('#title').value = files[0].name.replace(/\.[^.]+$/, '');
-    toast('악보를 넣었습니다. 저장을 눌러 주세요.');
-  });
-  drawThumbs();
+  const sheets = pageEditor($('#files'), $('#thumbs'), s.pages, (file) => { if (!$('#title').value) $('#title').value = file.name.replace(/\.[^.]+$/, ''); });
+  const charts = pageEditor($('#chord-files'), $('#chord-thumbs'), s.chordPages || []);
   const tags = tagPicker($('#tagbox'), s.tags);
   writingTools(APP());
   $('#form-keys').onclick = (e) => {
@@ -448,8 +469,8 @@ function viewSongEdit(id) {
     s.links = links();
     s.lyrics = $('#lyrics').value.trimEnd(); s.chords = $('#chords').value.trimEnd();
     if (!s.title) return toast('곡 제목을 입력해 주세요.');
-    for (let i = 0; i < pages.length; i++) if (!pages[i].id) { toast(`악보 올리는 중 ${i + 1}/${pages.length}`); pages[i].id = await Store.putFile(pages[i].blob); }
-    s.pages = pages.map((p) => p.id);
+    s.pages = await sheets();
+    s.chordPages = await charts();
     await Store.save('songs', s);
     // 상대 곡에만 남아 있던 연결도 해제
     for (const o of Store.data.songs.filter((o) => o.id !== s.id && (o.links || []).includes(s.id) && !s.links.includes(o.id)))
@@ -527,6 +548,7 @@ function route() {
   Stage.close();
   document.body.classList.toggle('no-nav', !Store.role);
   if (a === 'screen') return Stage.screen();
+  document.body.classList.toggle('home', !a || !Store.role);
   if (!Store.role) return viewLogin();
   if (a !== 'song' && a !== 'conti') { draft = null; pref.set('returnTo', ''); }
   const nav = a.startsWith('conti') ? 'contis' : a.startsWith('song') || a === 'stats' ? 'songs' : a;

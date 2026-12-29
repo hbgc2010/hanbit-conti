@@ -51,7 +51,8 @@ const Stage = (() => {
         </div>
       </footer>`);
     const main = $('main', el);
-    const count = () => Math.max(1, items[at].song.pages.length);
+    const shown = () => pagesOf(items[at].song, items[at].view);
+    const count = () => Math.max(1, shown().length);
     const step = () => (mode === 'sheet' && spread ? 2 : 1);
     let drawing = 0;
 
@@ -68,7 +69,8 @@ const Stage = (() => {
       strip.hidden = !form;
       main.innerHTML = '';
       main.className = '';
-      if (mode === 'lyrics' || !s.pages.length) {
+      const pages = shown();
+      if (mode === 'lyrics' || !pages.length) {
         const text = mode === 'lyrics' ? s.lyrics : transpose(s.chords, s.key, it.key) || s.lyrics;
         main.className = 'text';
         const pre = document.createElement('pre');
@@ -78,7 +80,7 @@ const Stage = (() => {
         main.appendChild(pre);
         return;
       }
-      for (const fileId of s.pages.slice(page, page + step())) {
+      for (const fileId of pages.slice(page, page + step())) {
         const box = document.createElement('div');
         box.className = 'page';
         box.innerHTML = '<img alt="악보"><canvas></canvas>';
@@ -137,7 +139,7 @@ const Stage = (() => {
     }
 
     function move(d) {
-      if (mode === 'lyrics' || !items[at].song.pages.length) {
+      if (mode === 'lyrics' || !shown().length) {
         const room = main.scrollHeight - main.clientHeight, down = d > 0;
         if (down ? main.scrollTop < room - 2 : main.scrollTop > 2) { main.scrollBy({ top: d * main.clientHeight * 0.85 }); return; }
         if (!items[at + d]) return;
@@ -275,7 +277,8 @@ const Stage = (() => {
       $$('[data-song]', el).forEach((b) => b.classList.toggle('on', +b.dataset.song === at));
       const box = $('.sheets', el); box.innerHTML = ''; box.scrollTop = 0;
       if (form) box.appendChild(Object.assign(document.createElement('div'), { className: 'form-strip', textContent: '진행  ' + form }));
-      if (s.pages.length) showPages(box, s.pages);
+      const pages = pagesOf(s, items[at].view);
+      if (pages.length) showPages(box, pages);
       else { const pre = document.createElement('pre'); pre.textContent = transpose(s.chords, s.key, key) || s.lyrics || '악보와 가사가 없습니다.'; box.appendChild(pre); }
       const vid = youtubeId(s.youtube);
       $('aside', el).innerHTML = `${vid ? `<iframe src="https://www.youtube-nocookie.com/embed/${vid}" title="참고 영상" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`

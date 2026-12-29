@@ -1,6 +1,6 @@
 /* 앱 화면 파일을 저장해 두어 와이파이가 끊겨도 열리게 합니다. (악보 그림은 IndexedDB에 따로 저장)
  * 파일을 고쳐 올릴 때는 아래 버전 숫자를 올려 주세요. */
-const CACHE = 'hanbit-conti-v5';
+const CACHE = 'hanbit-conti-v7';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'store.js', 'stage.js', 'extra.js', 'app.js', 'manifest.json', 'logo.webp', 'logo-night.webp',
   'fonts/nanum-squareneo-400.woff2', 'fonts/nanum-squareneo-700.woff2', 'icons/icon-192.png'];
 

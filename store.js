@@ -93,14 +93,15 @@ const Store = (() => {
       const old = i >= 0 ? list[i] : null;
       if (i >= 0) list[i] = item; else list.push(item);
       await persist();
-      if (type === 'songs' && old) for (const f of old.pages || []) if (!(item.pages || []).includes(f)) await idb.del('files', f);
+      const files = (s) => [...(s.pages || []), ...(s.chordPages || [])];
+      if (type === 'songs' && old) for (const f of files(old)) if (!files(item).includes(f)) await idb.del('files', f);
     },
     async remove(type, id) {
       if (API) await call({ action: 'remove', type, id });
       const old = data[type].find((x) => x.id === id);
       data[type] = data[type].filter((x) => x.id !== id);
       await persist();
-      if (type === 'songs' && old) for (const f of old.pages || []) await idb.del('files', f);
+      if (type === 'songs' && old) for (const f of [...(old.pages || []), ...(old.chordPages || [])]) await idb.del('files', f);
       if (type === 'songs') await dropShares(id);
     },
     async shareInk(meta, pages) {
@@ -164,7 +165,7 @@ const Store = (() => {
     const contis = [{ id: uid(), name: '주일 2부 예배', date: new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), published: true,
       note: '은혜를 기억하며 예배의 자리로 나아갑니다.', team: members.map((m) => ({ name: m.name, part: m.part })),
       items: songs.map((s, i) => ({ songId: s.id, key: s.key, form: i ? 'I - V - V - O' : 'I - V1 - V2 - V1', memo: '' })) }];
-    data = { songs, members, contis };
+    data = { ...empty(), songs, members, contis };
     await persist();
     pref.set('seeded', true);
   }

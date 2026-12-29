@@ -6,10 +6,12 @@ const InkShare = (() => {
   // 점을 솎아서 크기를 줄입니다
   const slim = (s) => ({ t: s.t, c: s.c, p: s.p.filter((pt, i, all) => !i || i === all.length - 1 || Math.hypot(pt[0] - all[i - 1][0], pt[1] - all[i - 1][1]) > 0.002).map(([x, y]) => [+x.toFixed(3), +y.toFixed(3)]) });
 
+  const filesOf = (s) => [...s.pages, ...(s.chordPages || [])];
+
   /* 내가 직접 쓴 필기만 올립니다 (가져온 것은 뺌) */
   async function collect(s) {
     const pages = {};
-    for (const f of s.pages) {
+    for (const f of filesOf(s)) {
       const mine = (await Store.getInk(f)).filter((x) => !x.src);
       if (mine.length) pages[f] = mine.map(slim);
     }
@@ -18,7 +20,7 @@ const InkShare = (() => {
   async function bring(s, id) {
     const pages = await Store.getShare(id);
     let n = 0;
-    for (const f of s.pages) {
+    for (const f of filesOf(s)) {
       if (!pages[f]) continue;
       const keep = (await Store.getInk(f)).filter((x) => x.src !== id);
       await Store.setInk(f, keep.concat(pages[f].map((x) => ({ ...x, src: id }))));
@@ -27,11 +29,11 @@ const InkShare = (() => {
     return n;
   }
   async function drop(s, id) {
-    for (const f of s.pages) await Store.setInk(f, (await Store.getInk(f)).filter((x) => x.src !== id));
+    for (const f of filesOf(s)) await Store.setInk(f, (await Store.getInk(f)).filter((x) => x.src !== id));
   }
   async function imported(s) {
     const set = new Set();
-    for (const f of s.pages) for (const x of await Store.getInk(f)) if (x.src) set.add(x.src);
+    for (const f of filesOf(s)) for (const x of await Store.getInk(f)) if (x.src) set.add(x.src);
     return set;
   }
 
